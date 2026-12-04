@@ -556,7 +556,70 @@ interface ThemeInfo {
   windowMaterial: string;
 }
 
+/** 设备时区的日历规则，或带可选时区和生效区间的五段 Cron。 */
+type ZToolsScheduledTaskSchedule =
+  | { kind: 'once'; at: number }
+  | { kind: 'daily'; time: string }
+  | { kind: 'weekly'; days: number[]; time: string }
+  | { kind: 'interval'; minutes: number }
+  | { kind: 'cron'; expression: string; timezone?: string; startAt?: number; endAt?: number };
+
+interface ZToolsScheduledTaskOptions {
+  /** 在本插件内稳定且唯一；同一配置重复创建时复用已有任务。 */
+  key: string;
+  name: string;
+  /** 本插件中 mode 为 none 的功能代码。 */
+  featureCode: string;
+  schedule: ZToolsScheduledTaskSchedule;
+  /** 恢复运行后最多补执行最近一次，默认关闭。 */
+  catchUp?: boolean;
+}
+
+/** 定时触发时传给无界面功能 args.enter 的参数。 */
+interface ZToolsScheduledTaskAction {
+  code: string;
+  type: 'text';
+  payload: '';
+  source: 'scheduled-task';
+  taskId: string;
+  taskKey: string;
+  scheduledAt: number;
+}
+
+interface ZToolsScheduledTaskView extends Required<ZToolsScheduledTaskOptions> {
+  id: string;
+  enabled: boolean;
+  nextRunAt: number | null;
+  pausedReason?: string;
+  lastRun?: { at: number; status: 'success' | 'failed' | 'missed'; error?: string };
+}
+
+interface ZToolsScheduledTasksApi {
+  /**
+   * 请求用户确认后创建本插件的定时任务。
+   * @param options 任务配置。
+   * @returns 任务 ID 或失败原因。
+   */
+  create(options: ZToolsScheduledTaskOptions): Promise<
+    | { success: true; taskId: string }
+    | { success: false; reason: 'cancelled' | 'invalid' | 'key_conflict' | 'unavailable' | 'failed'; error?: string }
+  >;
+  /**
+   * 读取本插件的定时任务。
+   * @returns 本插件的任务及最新执行结果。
+   */
+  list(): Promise<ZToolsScheduledTaskView[]>;
+  /**
+   * 删除本插件的定时任务。
+   * @param taskId 任务 ID。
+   * @returns 删除结果。
+   */
+  remove(taskId: string): Promise<{ success: boolean; error?: string }>;
+}
+
 interface ZToolsApi {
+  /** 本插件的设备本地定时任务。 */
+  scheduledTasks: ZToolsScheduledTasksApi;
   /**
    * 插件应用进入时触发
    */
